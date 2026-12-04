@@ -6,7 +6,7 @@
 
 Обычный сценарий начинается в панели. Нажмите **«Добавить ноду»**, укажите адрес и порт, затем возьмите из мастера Compose и команды установки.
 
-Опубликованный образ: [ghcr.io/mteterev/safekeep-node](https://github.com/mteterev/safekeep/pkgs/container/safekeep-node). Для локальной разработки соберите его из корня репозитория.
+Для локальной разработки соберите образ из корня репозитория.
 
 ```sh
 docker build --build-context engine=./packages/engine -t safekeep-node:local ./node
