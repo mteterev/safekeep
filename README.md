@@ -22,9 +22,10 @@ Safekeep копирует базы и бакеты по расписанию, х
 
 ```sh
 mkdir -p /opt/safekeep && cd /opt/safekeep
+nano docker-compose.yaml
 ```
 
-Сохраните Compose ниже как `/opt/safekeep/docker-compose.yaml` и выполните `docker compose up -d`. Образ скачается сам. Панель слушает `127.0.0.1:8787`.
+Вставьте Compose ниже и сохраните файл. Образ скачается сам. Панель слушает `127.0.0.1:8787`.
 
 ```yaml
 name: safekeep-panel
@@ -49,6 +50,10 @@ services:
 volumes:
   state:
   keys:
+```
+
+```sh
+docker compose up -d && docker compose logs -f
 ```
 
 Откройте панель через localhost и создайте первого администратора. Пароль от 12 символов. Если перед панелью стоит HTTPS-прокси, он должен передавать `X-Forwarded-Proto: https`: тогда cookie сессии получит флаг Secure.
