@@ -1,0 +1,35 @@
+name: Build and verify images
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: make images
+      - name: Tag images with the published names
+        run: |
+          docker tag safekeep-panel:local ghcr.io/mteterev/safekeep-panel:latest
+          docker tag safekeep-node:local ghcr.io/mteterev/safekeep-node:latest
+      - name: Run backend regression tests from the image
+        run: docker run --rm ghcr.io/mteterev/safekeep-panel:latest node --test scripts/source.test.mjs scripts/command-protocol.test.mjs scripts/retention.test.mjs
+      - name: Start panel and node from distribution Compose files
+        run: |
+          awk 'BEGIN{p=0} /^```yaml$/{p=1;next} /^```$/{if(p) exit} p' README.md > docker-compose.yaml
+          docker compose -f docker-compose.yaml up -d --wait --wait-timeout 120
+          SAFEKEEP_NODE_SECRET=ci-fixture-node-secret-no-production-use docker compose -f node/docker-compose.yaml up -d
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8788/healthz
+          curl --fail --silent --show-error http://127.0.0.1:8787/healthz
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.yaml logs
+          docker compose -f node/docker-compose.yaml logs

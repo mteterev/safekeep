@@ -1,0 +1,30 @@
+name: safekeep-node
+services:
+  node:
+    image: ghcr.io/mteterev/safekeep-node:latest
+    container_name: safekeep-node
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8788:8788"
+    environment:
+      SAFEKEEP_NODE_SECRET: ${SAFEKEEP_NODE_SECRET:?Задайте секрет ноды}
+    volumes:
+      - state:/state
+      - ./backups:/backups
+      - inventory:/run/safekeep:ro
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  inventory:
+    image: ghcr.io/mteterev/safekeep-node:latest
+    command: [node, src/inventory.ts]
+    restart: unless-stopped
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - inventory:/run/safekeep
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+volumes:
+  state:
+  inventory:

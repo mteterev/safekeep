@@ -1,0 +1,13 @@
+.env
+.env.*
+node.secret
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+backend/generated/
+backend/src/database/generated/
+**/src/engine/
+/.legacy-git/
+.agents/docs/

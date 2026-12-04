@@ -1,0 +1,37 @@
+import type { Profile, StoragePolicy, StorageSettings } from '@/features/storage/types';
+import type { DeletionMode } from '@/shared/model/deletion';
+import type { Engine } from './model/format';
+
+export type SourceMode = 'direct' | 'docker-exec' | 'node-network';
+export type SourceInput = {
+  mode: SourceMode;
+  engine: Engine | 's3' | 'custom';
+  host?: string;
+  port?: number;
+  nodeId?: string;
+  container?: string;
+  ssl?: 'disable' | 'require';
+  database?: string;
+  user?: string;
+  password?: string;
+  authDatabase?: string;
+  collection?: string;
+  tenant?: string;
+  apiKey?: string;
+  sshConnectionId?: string;
+  command?: string;
+  profile?: { endpoint: string; bucket: string; region: string; prefix: string; accessKey: string; secretKey: string; pathStyle: boolean };
+};
+export type JobInput = SourceInput & { draftId: string; name: string; cron: string; timezone: string; enabled: boolean; storage: StorageSettings };
+export type ScheduleInput = { cron: string; timezone: string; enabled: boolean };
+export type Job = { id: string; name: string; s3Name: string; nodeId: string | null; nodeName?: string | null; cron: string; timezone: string; enabled: boolean; nextAt: number | null;
+  overview?: { lastBackup: number | null; delayed: number; latestStatus: string | null; failedCopies: number };
+  source: { mode?: SourceMode; engine?: Engine | 'custom' | 's3'; host?: string; port?: number; container?: string; database?: string; collection?: string; sshConnectionId?: string; profile?: { endpoint: string; bucket: string; prefix: string } }; storage: StoragePolicy; deletionMode: DeletionMode | null };
+export type Copy = { id: string; name: string; status: string; canRetry: boolean; error: string | null; retentionError: string | null; key: string | null;
+  attempts: { number: number; startedAt: number; finishedAt: number | null; error: string | null }[] };
+export type Run = { id: string; status: string; trigger: string; scheduledAt: number | null; createdAt: number; error: string | null;
+  result: { archive: { bytes: number; sha256: string; file: string; downloadName?: string; manifestName?: string; warnings?: string[]; partial?: boolean } | null;
+    local?: { available: boolean; status: string; error: string | null };
+    panel?: { available: boolean; status: string; error: string | null; attempt: number; attempts?: Copy['attempts'] } | null; copies?: Copy[] } | null };
+export type Options = { profiles: Profile[]; added: string | null; addStorage: () => void; clearAdded: () => void };
+export type Preview = { token: string; local: number; panel: number; targets: { id: string; name: string; copies: number }[] };

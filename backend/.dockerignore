@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+state
+node_modules
+dist
+src/database/generated
+
+src/engine
+generated/
+src/database/generated/

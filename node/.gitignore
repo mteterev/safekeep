@@ -1,0 +1,7 @@
+.env
+state/
+/backups/
+node_modules/
+dist/
+
+**/src/engine/

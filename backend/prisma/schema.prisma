@@ -1,0 +1,320 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/source"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model SshConnection {
+  id       String @id
+  name     String
+  settings String
+
+  @@map("ssh_connections")
+}
+
+enum Scheme {
+  http
+  https
+}
+
+enum Trigger {
+  manual
+  schedule
+}
+
+enum DeletionMode {
+  immediate
+  retention
+}
+
+enum RunStatus {
+  pending
+  queued
+  running
+  succeeded
+  failed
+  interrupted
+  cancelled
+}
+
+enum CommandKind {
+  dump
+  upload
+  delete_local
+  delete_cloud
+  copy_panel
+  delete_panel
+}
+
+enum CommandStatus {
+  pending
+  sending
+  running
+  succeeded
+  failed
+  interrupted
+  cancelled
+}
+
+enum NotificationMode {
+  warnings
+  all
+}
+
+enum NotificationKind {
+  warning
+  success
+}
+
+enum MonitorKind {
+  node
+  storage
+  connection
+  panel
+}
+
+model User {
+  id               Int                @id @default(autoincrement())
+  login            String             @unique
+  passwordHash     String             @map("password_hash")
+  sessions         Session[]
+  telegramLink     TelegramLink?
+  telegramCode     TelegramCode?
+  telegramDelivery TelegramDelivery[]
+
+  @@map("users")
+}
+
+model Session {
+  tokenHash String   @id @map("token_hash")
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Node {
+  id         String            @id
+  name       String
+  host       String
+  port       Int
+  scheme     Scheme
+  secret     String
+  remoteId   String?           @map("remote_id")
+  lastInfo   Json?             @map("last_info")
+  lastSeen   DateTime?         @map("last_seen")
+  lastError  String?           @map("last_error")
+  jobs       BackupJob[]
+  operations Execution[]
+  monitors   MonitoringLimit[]
+
+  @@unique([host, port, scheme])
+  @@map("nodes")
+}
+
+model BackupJob {
+  id       String      @id
+  name     String
+  s3Name   String      @default("") @map("s3_name")
+  nodeId   String?     @map("node_id")
+  node     Node?       @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  source   String
+  cron     String
+  timezone String
+  enabled  Boolean
+  nextAt   DateTime?   @map("next_at")
+  deletionMode DeletionMode? @map("deletion_mode")
+  runs     BackupRun[]
+  storage  JobStorage?
+
+  @@index([enabled, nextAt])
+  @@map("backup_jobs")
+}
+
+model BackupRun {
+  seq         Int             @id @default(autoincrement())
+  id          String          @unique
+  jobId       String          @map("job_id")
+  job         BackupJob       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  slotKey     String          @map("slot_key")
+  trigger     Trigger
+  scheduledAt DateTime?       @map("scheduled_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  status      RunStatus       @default(pending)
+  s3Path      String?         @map("s3_path")
+  error       String?
+  manifest    Json?
+  archive     ArchiveCatalog?
+  operations  Execution[]
+
+  @@unique([jobId, slotKey])
+  @@index([jobId, seq])
+  @@map("backup_runs")
+}
+
+model Storage {
+  id         String         @id
+  name       String
+  profile    String
+  deletionMode DeletionMode? @map("deletion_mode")
+  copies     CloudCatalog[]
+  operations Execution[]
+  usage      StorageUsage?
+
+  @@map("s3_storages")
+}
+
+model JobStorage {
+  jobId    String    @id @map("job_id")
+  job      BackupJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  revision Int
+  policy   Json
+
+  @@map("job_storage")
+}
+
+model Execution {
+  seq        Int           @id @default(autoincrement())
+  id         String        @unique
+  runId      String        @map("run_id")
+  run        BackupRun     @relation(fields: [runId], references: [id], onDelete: Restrict)
+  nodeId     String?       @map("node_id")
+  node       Node?         @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  kind       CommandKind
+  storageId  String?       @map("storage_id")
+  storage    Storage?      @relation(fields: [storageId], references: [id], onDelete: Restrict)
+  state      CommandStatus @default(pending)
+  createdAt  DateTime      @default(now()) @map("created_at")
+  startedAt  DateTime?     @map("started_at")
+  finishedAt DateTime?     @map("finished_at")
+  error      String?
+
+  @@index([state, nodeId, seq])
+  @@index([runId, kind, storageId, seq])
+  @@map("execution")
+}
+
+model ArchiveCatalog {
+  runId        String         @id @map("run_id")
+  run          BackupRun      @relation(fields: [runId], references: [id], onDelete: Restrict)
+  localDays    Int @default(0)           @map("local_days")
+  createdAt    DateTime?      @map("created_at")
+  localDeleted DateTime?      @map("local_deleted")
+  localError   String?        @map("local_error")
+  hadUpload    Boolean        @default(false) @map("had_upload")
+  localOnly    Boolean        @default(false) @map("local_only")
+  panelDays    Int?           @map("panel_days")
+  panelCopiedAt DateTime?     @map("panel_copied_at")
+  panelDeletedAt DateTime?    @map("panel_deleted_at")
+  panelError   String?        @map("panel_error")
+  copies       CloudCatalog[]
+  retries      UploadRetry[]
+
+  @@map("archive_catalog")
+}
+
+model CloudCatalog {
+  runId          String         @map("run_id")
+  archive        ArchiveCatalog @relation(fields: [runId], references: [runId], onDelete: Restrict)
+  storageId      String         @map("storage_id")
+  storage        Storage        @relation(fields: [storageId], references: [id], onDelete: Restrict)
+  days           Int @default(0)
+  uploadedAt     DateTime?      @map("uploaded_at")
+  expiredAt      DateTime?      @map("expired_at")
+  retentionError String?        @map("retention_error")
+
+  @@id([runId, storageId])
+  @@map("cloud_catalog")
+}
+
+model UploadRetry {
+  runId     String         @map("run_id")
+  requestId String         @map("request_id")
+  archive   ArchiveCatalog @relation(fields: [runId], references: [runId], onDelete: Restrict)
+
+  @@id([runId, requestId])
+  @@map("upload_retries")
+}
+
+model TelegramConfig {
+  id       Int    @id
+  botId    BigInt @map("bot_id")
+  username String
+  token    String
+
+  @@map("telegram_config")
+}
+
+model TelegramLink {
+  userId Int              @id @map("user_id")
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botId  BigInt           @map("bot_id")
+  chatId BigInt           @map("chat_id")
+  mode   NotificationMode @default(warnings)
+
+  @@unique([botId, chatId])
+  @@map("telegram_links")
+}
+
+model TelegramCode {
+  hash      String   @id
+  userId    Int      @unique @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botId     BigInt   @map("bot_id")
+  expiresAt DateTime @map("expires_at")
+
+  @@map("telegram_codes")
+}
+
+model TelegramDelivery {
+  eventId    String           @map("event_id")
+  userId     Int              @map("user_id")
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botId      BigInt           @map("bot_id")
+  chatId     BigInt           @map("chat_id")
+  text       String
+  kind       NotificationKind
+  attempts   Int              @default(0)
+  nextAt     DateTime         @map("next_at")
+  finishedAt DateTime?        @map("finished_at")
+
+  @@id([eventId, userId])
+  @@index([botId, finishedAt, nextAt])
+  @@map("telegram_delivery")
+}
+
+model MonitoringLimit {
+  kind       MonitorKind
+  id         String
+  limitBytes BigInt      @map("limit_bytes")
+  nodeId     String?     @map("node_id")
+  node       Node?       @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+
+  @@id([kind, id])
+  @@map("monitoring_limits")
+}
+
+model MonitoringState {
+  kind  MonitorKind
+  id    String
+  issue Boolean
+
+  @@id([kind, id])
+  @@map("monitoring_state")
+}
+
+model StorageUsage {
+  id         String   @id
+  storage    Storage  @relation(fields: [id], references: [id], onDelete: Cascade)
+  value      Json
+  measuredAt DateTime @map("measured_at")
+
+  @@map("monitoring_usage")
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "generated/source",
+    "outDir": "generated/dist",
+    "declaration": true
+  },
+  "include": ["generated/source/**/*.ts"]
+}

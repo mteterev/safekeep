@@ -1,0 +1,143 @@
+name: safekeep-dev
+
+services:
+  panel:
+    build:
+      context: ./backend
+      additional_contexts:
+        engine: ./packages/engine
+      target: dev
+    init: true
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - panel-state:/state
+      - panel-key:/keys
+      - panel-backups:/backups
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./packages/engine
+          target: /packages/engine
+          ignore:
+            - node_modules
+            - dist
+            - package.json
+            - package-lock.json
+        - action: rebuild
+          path: ./packages/engine/package.json
+        - action: rebuild
+          path: ./packages/engine/package-lock.json
+        - action: sync+restart
+          path: ./backend
+          target: /app
+          ignore:
+            - package.json
+            - package-lock.json
+            - Dockerfile
+            - src/engine
+        - action: rebuild
+          path: ./backend/package.json
+        - action: rebuild
+          path: ./backend/package-lock.json
+        - action: rebuild
+          path: ./backend/Dockerfile
+
+  web:
+    build:
+      context: ./frontend
+      target: dev
+    init: true
+    ports:
+      - "127.0.0.1:8789:8789"
+    depends_on:
+      - panel
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend
+          target: /app
+          ignore:
+            - package.json
+            - package-lock.json
+            - Dockerfile
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./frontend/package-lock.json
+        - action: rebuild
+          path: ./frontend/Dockerfile
+
+  node:
+    build:
+      context: ./node
+      additional_contexts:
+        engine: ./packages/engine
+      target: dev
+    init: true
+    ports:
+      - "127.0.0.1:8788:8788"
+    environment:
+      SAFEKEEP_NODE_SECRET: safekeep-local-dev-node-secret
+    volumes:
+      - node-state:/state
+      - node-backups:/backups
+      - inventory:/run/safekeep:ro
+    depends_on:
+      - inventory
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    develop:
+      watch: &node_watch
+        - action: sync+restart
+          path: ./packages/engine
+          target: /packages/engine
+          ignore:
+            - node_modules
+            - dist
+            - package.json
+            - package-lock.json
+        - action: rebuild
+          path: ./packages/engine/package.json
+        - action: rebuild
+          path: ./packages/engine/package-lock.json
+        - action: sync+restart
+          path: ./node
+          target: /app
+          ignore:
+            - package.json
+            - package-lock.json
+            - Dockerfile
+            - docker-compose.yaml
+            - src/engine
+        - action: rebuild
+          path: ./node/package.json
+        - action: rebuild
+          path: ./node/package-lock.json
+        - action: rebuild
+          path: ./node/Dockerfile
+
+  inventory:
+    build:
+      context: ./node
+      additional_contexts:
+        engine: ./packages/engine
+      target: dev
+    command: [node, src/inventory.ts]
+    init: true
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - inventory:/run/safekeep
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    develop:
+      watch: *node_watch
+
+volumes:
+  panel-state:
+  panel-key:
+  panel-backups:
+  node-state:
+  node-backups:
+  inventory:

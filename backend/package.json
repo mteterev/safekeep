@@ -1,0 +1,49 @@
+{
+  "name": "safekeep-panel",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#prisma-client": "./generated/dist/client.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run db:generate && tsc -p tsconfig.json",
+    "db:generate": "prisma generate && tsc -p tsconfig.prisma.json",
+    "db:deploy": "node scripts/migrate.mjs",
+    "prestart": "npm run db:deploy",
+    "start": "node dist/main.js",
+    "test": "node --experimental-strip-types --test src/modules/backups/scheduling/cron.test.ts src/modules/archives/retention/retention-policy.test.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "cron-parser": "^5.10.7",
+    "express": "^5.3.0",
+    "grammy": "^1.48.0",
+    "mongodb": "7.9.1",
+    "prisma": "^7.10.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "@safekeep/engine": "file:../packages/engine",
+    "ssh2": "^1.17.0",
+    "ws": "^8.23.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5"
+    }
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.24",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.4",
+    "@types/ssh2": "^1.15.6",
+    "@types/ws": "^8.18.2",
+    "typescript": "~5.9"
+  }
+}

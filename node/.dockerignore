@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+.git
+state
+backups
+node_modules
+dist
+
+src/engine
